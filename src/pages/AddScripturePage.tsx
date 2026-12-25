@@ -55,6 +55,10 @@ export function AddScripturePage() {
   const rawCollections = useLiveQuery(() => db.collections.toArray(), []);
   const autosaveTriggered = useRef(false);
   const collectionResolutionStarted = useRef(false);
+  const unmounted = useRef(false);
+  useEffect(() => () => {
+    unmounted.current = true;
+  }, []);
 
   // Pre-fill from URL query params (e.g. a link from an LLM recommending a
   // verse): ?reference=John+3:16&text=...&translation=ESV&meaning=...
@@ -85,6 +89,13 @@ export function AddScripturePage() {
   // just collectionParamStatus) because addCollection's writes make Dexie's
   // live query re-fire mid-flight, which would otherwise re-enter this same
   // effect - with collectionParamStatus still "pending" - and double-create.
+  // Cancellation is tracked via the mount-scoped `unmounted` ref, not a
+  // per-invocation closure flag: that write-triggered re-fire also makes
+  // React run this effect's cleanup for the in-flight invocation (even
+  // though collectionResolutionStarted correctly ignores the re-entry), and
+  // a per-invocation flag would wrongly mark the original operation
+  // "cancelled" right as it's completing, silently stranding
+  // collectionParamStatus at "pending" forever.
   useEffect(() => {
     if (isEditing || collectionParamStatus !== "pending") return;
     if (rawCollections === undefined) return;
@@ -95,7 +106,6 @@ export function AddScripturePage() {
       setCollectionParamStatus("done");
       return;
     }
-    let cancelled = false;
     (async () => {
       const names = qCollection.split(",").map((n) => n.trim()).filter(Boolean);
       const ids: string[] = [];
@@ -103,15 +113,12 @@ export function AddScripturePage() {
         const match = rawCollections.find((c) => c.name.toLowerCase() === name.toLowerCase());
         ids.push(match ? match.id : (await addCollection(name)).id);
       }
-      if (cancelled) return;
+      if (unmounted.current) return;
       setSelectedCollectionIds((prev) => Array.from(new Set([...prev, ...ids])));
       setPrefilledFromLink(true);
     })().finally(() => {
-      if (!cancelled) setCollectionParamStatus("done");
+      if (!unmounted.current) setCollectionParamStatus("done");
     });
-    return () => {
-      cancelled = true;
-    };
   }, [rawCollections, isEditing, searchParams, collectionParamStatus]);
 
   // Optional zero-click add: ?autosave=1 saves immediately once prefill and
