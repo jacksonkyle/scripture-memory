@@ -139,7 +139,7 @@ export function DiscoverPage() {
   const keptCount = history.filter((swipe) => swipe.direction === "keep").length;
 
   return (
-    <div className="mx-auto max-w-lg overflow-x-clip px-4 pb-24 pt-6 sm:pb-8">
+    <div className="mx-auto max-w-lg px-4 pb-24 pt-6 sm:pb-8">
       <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Find a Verse</h1>
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
         Swipe right to memorize, left to skip. The deck learns what you keep.

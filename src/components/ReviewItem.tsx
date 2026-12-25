@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MemorizationProgress, ReviewMethod, ReviewRating, Scripture } from "../models";
 import {
   HIDE_WORD_PROGRESSION,
@@ -16,10 +16,12 @@ import {
 } from "../services/speechService";
 import { BUZZ_CORRECT, BUZZ_MISS, BUZZ_TAP, buzz } from "../utils/haptics";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import { SWIPE_MS, useSwipe } from "../hooks/useSwipe";
 import { Confetti } from "./Confetti";
 import { PhaseBadge, PhaseStepper } from "./PhaseStepper";
 import { ReviewControls } from "./ReviewControls";
 import { ScoreRing } from "./ScoreRing";
+import { SwipeStamp } from "./SwipeStamp";
 import { VerseDiff } from "./VerseDiff";
 import { VerseText } from "./VerseText";
 
@@ -142,6 +144,30 @@ export function ReviewItem({
   const phase = phases[phaseIndex];
   const meta = PHASE_META[phase];
   const voiceAvailability = speechAvailability();
+  // Typing and results have their own controls, so only the steps before them swipe.
+  const swipeable = phase !== "typing" && phase !== "graded";
+  const canGoBack = swipeable && phaseIndex > 0;
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  const { handlers, commit, pull, transform, transition } = useSwipe({
+    canSwipe: (side) => (side === "right" ? swipeable : canGoBack),
+    onSwipe: (side) => {
+      if (side === "right") {
+        advance();
+      } else {
+        // The previous step shows words this one hides, so it counts as a peek.
+        setPeeks((p) => p + 1);
+        setNudged(false);
+        setPhaseIndex((i) => Math.max(0, i - 1));
+      }
+      if (!reducedMotion) {
+        cardRef.current?.animate(
+          [{ transform: "translateY(10px) scale(0.97)" }, { transform: "none" }],
+          { duration: SWIPE_MS, easing: "ease-out" },
+        );
+      }
+    },
+  });
 
   const verseTokens = useMemo(() => {
     if (phase === "read") return readingTokens(scripture.text);
@@ -166,11 +192,6 @@ export function ReviewItem({
 
   function advance() {
     setPhaseIndex((i) => Math.min(i + 1, phases.length - 1));
-  }
-
-  function goToNextPhase() {
-    buzz(BUZZ_TAP);
-    advance();
   }
 
   function handleCheckAnswer() {
@@ -202,24 +223,51 @@ export function ReviewItem({
     });
   }
 
-  // Enter advances the read-along phases without reaching for the button.
+  // Enter or the arrow keys move through the read-along phases without reaching for the buttons.
   useEffect(() => {
-    if (phase === "typing" || phase === "graded") return;
+    if (!swipeable) return;
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Enter") return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
       const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "BUTTON" || target.tagName === "TEXTAREA")) return;
-      event.preventDefault();
-      setPhaseIndex((i) => Math.min(i + 1, phases.length - 1));
+      if (event.key === "Enter" && target?.tagName === "BUTTON") return;
+      if (event.key === "Enter" || event.key === "ArrowRight") {
+        event.preventDefault();
+        commit("right");
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        commit("left");
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [phase, phases.length]);
+  });
 
   const celebrate = Boolean(compareResult && compareResult.score >= 95);
   const stumbled = Boolean(compareResult && compareResult.score < 70);
 
-  return (
+  const stepButtons = (
+    <>
+      <div className="flex gap-2">
+        {canGoBack && (
+          <button
+            type="button"
+            onClick={() => commit("left")}
+            className="sm-tap mt-4 rounded-xl bg-slate-100 px-4 py-3 font-semibold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            Back
+          </button>
+        )}
+        <ActionButton onClick={() => commit("right")}>{meta.cta}</ActionButton>
+      </div>
+      {phaseIndex === 0 && (
+        <p className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
+          {isLearning ? "Or swipe: right for the next step, left to go back." : "Or swipe right."}
+        </p>
+      )}
+    </>
+  );
+
+  const card = (
     <div
       className={`sm-card-in rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 ${
         stumbled && phase === "graded" ? "sm-shake" : ""
@@ -246,7 +294,7 @@ export function ReviewItem({
         <>
           <VerseText key={phase} tokens={verseTokens} onPeek={() => setPeeks((p) => p + 1)} />
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{meta.prompt}</p>
-          <ActionButton onClick={goToNextPhase}>{meta.cta}</ActionButton>
+          {stepButtons}
         </>
       )}
 
@@ -256,7 +304,7 @@ export function ReviewItem({
             {scripture.reference}
           </p>
           <p className="mt-3 text-center text-sm text-slate-500 dark:text-slate-400">{meta.prompt}</p>
-          <ActionButton onClick={goToNextPhase}>{meta.cta}</ActionButton>
+          {stepButtons}
           <button
             type="button"
             onClick={() => {
@@ -367,6 +415,38 @@ export function ReviewItem({
           </p>
         </div>
       )}
+    </div>
+  );
+
+  return (
+    <div className="relative">
+      {swipeable && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 origin-bottom translate-y-2.5 scale-[0.97] rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+        />
+      )}
+      <div
+        ref={cardRef}
+        data-testid="step-card"
+        {...(swipeable ? handlers : {})}
+        style={{ transform, transition }}
+        className={`relative ${swipeable ? "touch-pan-y select-none" : ""}`}
+      >
+        {card}
+        {swipeable && (
+          <>
+            <SwipeStamp swipe="right" pull={pull}>
+              Got it
+            </SwipeStamp>
+            {canGoBack && (
+              <SwipeStamp swipe="left" pull={pull}>
+                Go back
+              </SwipeStamp>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

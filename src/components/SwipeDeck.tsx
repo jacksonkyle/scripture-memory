@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import { SWIPE_MS, useSwipe } from "../hooks/useSwipe";
 import type { DiscoverVerse, SwipeDirection } from "../services/discover";
-import { BUZZ_TAP, buzz } from "../utils/haptics";
+import { SwipeStamp } from "./SwipeStamp";
 
 interface SwipeDeckProps {
   /** Top card first. Only the first two are rendered. */
@@ -12,11 +13,6 @@ interface SwipeDeckProps {
   onSwipe: (verse: DiscoverVerse, direction: SwipeDirection) => void;
   onUndo?: () => void;
 }
-
-const COMMIT_DISTANCE = 100;
-const FLICK_DISTANCE = 30;
-const FLICK_SPEED = 0.5; // px per ms
-const EXIT_MS = 260;
 
 const TOPIC_COLORS: Record<string, string> = {
   Peace: "from-sky-700 to-blue-950",
@@ -33,88 +29,27 @@ const TOPIC_COLORS: Record<string, string> = {
 
 export function SwipeDeck({ verses, translation, reasonFor, onSwipe, onUndo }: SwipeDeckProps) {
   const reducedMotion = useReducedMotion();
-  const [dragX, setDragX] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const [exiting, setExiting] = useState<SwipeDirection | null>(null);
-  const start = useRef<{ id: number; x: number; time: number } | null>(null);
-  const exitTimer = useRef<number | undefined>(undefined);
-
   const top = verses[0];
-
-  useEffect(() => () => window.clearTimeout(exitTimer.current), []);
-
-  function commit(direction: SwipeDirection) {
-    if (!top || exiting) return;
-    buzz(BUZZ_TAP);
-    setExiting(direction);
-    exitTimer.current = window.setTimeout(
-      () => {
-        setExiting(null);
-        setDragX(0);
-        onSwipe(top, direction);
-      },
-      reducedMotion ? 0 : EXIT_MS,
-    );
-  }
-
-  function onPointerDown(event: React.PointerEvent) {
-    if (exiting || start.current || event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    start.current = { id: event.pointerId, x: event.clientX, time: event.timeStamp };
-    setDragging(true);
-  }
-
-  function onPointerMove(event: React.PointerEvent) {
-    if (start.current?.id !== event.pointerId) return;
-    setDragX(event.clientX - start.current.x);
-  }
-
-  function onPointerUp(event: React.PointerEvent) {
-    if (start.current?.id !== event.pointerId) return;
-    const distance = event.clientX - start.current.x;
-    const speed = Math.abs(distance) / Math.max(1, event.timeStamp - start.current.time);
-    start.current = null;
-    setDragging(false);
-    const flicked = Math.abs(distance) > FLICK_DISTANCE && speed > FLICK_SPEED;
-    if (Math.abs(distance) > COMMIT_DISTANCE || flicked) {
-      commit(distance > 0 ? "keep" : "skip");
-    } else {
-      setDragX(0);
-    }
-  }
-
-  // The browser takes over the pointer when the reader scrolls vertically.
-  function onPointerCancel() {
-    start.current = null;
-    setDragging(false);
-    setDragX(0);
-  }
+  const { handlers, commit, exiting, dragging, pull, transform, transition } = useSwipe({
+    onSwipe: (side) => onSwipe(top, side === "right" ? "keep" : "skip"),
+  });
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
-      commit(event.key === "ArrowRight" ? "keep" : "skip");
+      commit(event.key === "ArrowRight" ? "right" : "left");
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  const pull = exiting ? (exiting === "keep" ? 1 : -1) : Math.max(-1, Math.min(1, dragX / COMMIT_DISTANCE));
-
-  function cardStyle(isTop: boolean): React.CSSProperties {
-    const transition = dragging || reducedMotion ? "none" : `transform ${EXIT_MS}ms ease-out`;
-    if (!isTop) {
-      const lift = Math.abs(pull);
-      return { transition, transform: `translateY(${14 - 14 * lift}px) scale(${0.95 + 0.05 * lift})` };
-    }
-    if (exiting) {
-      const sign = exiting === "keep" ? 1 : -1;
-      return { transition, transform: `translateX(${sign * 130}%) rotate(${sign * 18}deg)` };
-    }
-    return { transition, transform: `translateX(${dragX}px) rotate(${dragX / 22}deg)` };
-  }
+  const lift = Math.abs(pull);
+  const nextCardStyle: React.CSSProperties = {
+    transform: `translateY(${14 - 14 * lift}px) scale(${0.95 + 0.05 * lift})`,
+    transition: dragging || reducedMotion ? "none" : `transform ${SWIPE_MS}ms ease-out`,
+  };
 
   return (
     <div>
@@ -129,11 +64,8 @@ export function SwipeDeck({ verses, translation, reasonFor, onSwipe, onUndo }: S
                 key={verse.reference}
                 aria-hidden={!isTop}
                 data-testid={isTop ? "top-card" : undefined}
-                onPointerDown={isTop ? onPointerDown : undefined}
-                onPointerMove={isTop ? onPointerMove : undefined}
-                onPointerUp={isTop ? onPointerUp : undefined}
-                onPointerCancel={isTop ? onPointerCancel : undefined}
-                style={cardStyle(isTop)}
+                {...(isTop ? handlers : {})}
+                style={isTop ? { transform, transition } : nextCardStyle}
                 className={`relative origin-bottom col-start-1 row-start-1 flex min-h-96 touch-pan-y flex-col rounded-3xl bg-linear-to-b p-6 text-white shadow-xl select-none ${
                   isTop ? "z-10 cursor-grab active:cursor-grabbing" : ""
                 } ${TOPIC_COLORS[verse.topics[0]] ?? "from-blue-700 to-indigo-950"}`}
@@ -156,12 +88,12 @@ export function SwipeDeck({ verses, translation, reasonFor, onSwipe, onUndo }: S
                 <p className="min-h-5 text-sm text-white/80">{reason}</p>
                 {isTop && (
                   <>
-                    <Stamp side="left" opacity={Math.max(0, pull)}>
+                    <SwipeStamp swipe="right" pull={pull}>
                       Memorize
-                    </Stamp>
-                    <Stamp side="right" opacity={Math.max(0, -pull)}>
+                    </SwipeStamp>
+                    <SwipeStamp swipe="left" pull={pull}>
                       Skip
-                    </Stamp>
+                    </SwipeStamp>
                   </>
                 )}
               </article>
@@ -173,7 +105,7 @@ export function SwipeDeck({ verses, translation, reasonFor, onSwipe, onUndo }: S
       <div className="mt-8 grid grid-cols-[1fr_auto_1fr] gap-3">
         <button
           type="button"
-          onClick={() => commit("skip")}
+          onClick={() => commit("left")}
           className="sm-tap rounded-xl bg-slate-200 px-4 py-3 font-semibold text-slate-800 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
         >
           <span aria-hidden="true">← </span>Skip
@@ -181,43 +113,19 @@ export function SwipeDeck({ verses, translation, reasonFor, onSwipe, onUndo }: S
         <button
           type="button"
           onClick={onUndo}
-          disabled={!onUndo || exiting !== null}
+          disabled={!onUndo || exiting}
           className="sm-tap rounded-xl px-3 py-3 text-sm font-medium text-slate-600 hover:text-slate-900 disabled:opacity-40 dark:text-slate-400 dark:hover:text-slate-100"
         >
           Undo
         </button>
         <button
           type="button"
-          onClick={() => commit("keep")}
+          onClick={() => commit("right")}
           className="sm-tap rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
         >
           Memorize<span aria-hidden="true"> →</span>
         </button>
       </div>
     </div>
-  );
-}
-
-function Stamp({
-  side,
-  opacity,
-  children,
-}: {
-  side: "left" | "right";
-  opacity: number;
-  children: React.ReactNode;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      style={{ opacity }}
-      className={`pointer-events-none absolute top-14 rounded-lg border-4 bg-black/40 px-3 py-1 text-2xl font-extrabold uppercase ${
-        side === "left"
-          ? "left-5 -rotate-12 border-emerald-300 text-emerald-200"
-          : "right-5 rotate-12 border-white text-white"
-      }`}
-    >
-      {children}
-    </span>
   );
 }

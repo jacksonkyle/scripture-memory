@@ -172,8 +172,10 @@ where you are in the session, tappable blanks so you can peek at one word
 instead of bailing to the full text, a live word-match bar while you type, an
 animated score ring with the verse replayed in place and each slip marked
 where it happened, a streak counter for consecutive good recalls, and session
-XP (recall score, plus 25 for a no-peek verse, plus 5 per streak step). Press
-Enter to advance a phase and 1–4 to rate. XP and streaks are per session —
+XP (recall score, plus 25 for a no-peek verse, plus 5 per streak step). Swipe a
+step's card right when you've got it, or left to go back a step (which counts
+as a peek); the buttons and arrow keys do the same. Press Enter to advance a
+phase and 1–4 to rate. XP and streaks are per session —
 nothing about them is stored. Every animation is dropped under
 `prefers-reduced-motion`.
 

@@ -25,7 +25,8 @@ function AppShell() {
       }`}
     >
       {showNav && <Navigation />}
-      <main>
+      {/* Swiped cards fly past the screen edge. */}
+      <main className="overflow-x-clip">
         <Routes>
           <Route path="/" element={<TodayPage />} />
           <Route path="/review" element={<ReviewPage />} />
