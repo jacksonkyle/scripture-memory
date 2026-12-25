@@ -141,6 +141,19 @@ The service worker precaches the file,
 so the verse also appears offline. A new user can tap **Memorize this verse**
 to add it to their library and start learning it right away.
 
+## Finding a verse by swiping
+
+**Find a verse for you** (on Today, or **Find** in the Library) opens a deck of
+verse cards. Swipe right to add one to your library, left to skip it; buttons
+and the ← / → keys do the same, and Undo takes back a swipe. Picking topics
+limits the deck to them, and each swipe makes the topics you keep come up
+sooner. These preferences stay in local settings, so backups include them.
+
+The verses and their topics are in
+[`public/discover-verses.json`](public/discover-verses.json) (World English
+Bible, public domain). Edit the file and deploy to change them. The WEB is
+revised from time to time, so wording can differ slightly from other sources.
+
 ## How memorization works
 
 Each Scripture progresses through five stages the first time you learn it:

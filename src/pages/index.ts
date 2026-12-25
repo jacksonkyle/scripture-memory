@@ -1,5 +1,6 @@
 export * from "./TodayPage";
 export * from "./LibraryPage";
+export * from "./DiscoverPage";
 export * from "./AddScripturePage";
 export * from "./ScriptureDetailPage";
 export * from "./ReviewPage";

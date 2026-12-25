@@ -176,6 +176,23 @@ export function TodayPage() {
 
       <div className="px-4">
         <div className="mx-auto max-w-2xl">
+          <Link
+            to="/library/discover"
+            className="sm-tap mt-6 flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+          >
+            <span aria-hidden="true" className="relative h-12 w-12 shrink-0">
+              <span className="absolute inset-y-1 left-0 w-8 -rotate-12 rounded-md bg-rose-600" />
+              <span className="absolute inset-y-1 right-0 w-8 rotate-12 rounded-md bg-sky-600" />
+              <span className="absolute inset-y-0.5 left-2 w-8 rounded-md bg-blue-800" />
+            </span>
+            <span>
+              <span className="block font-semibold text-slate-900 dark:text-slate-100">Find a verse for you</span>
+              <span className="block text-sm text-slate-600 dark:text-slate-400">
+                Pick a topic and swipe through verses that fit.
+              </span>
+            </span>
+          </Link>
+
           {isNewUser && (
             <section className="mt-8" aria-labelledby="how-it-works">
               <h2

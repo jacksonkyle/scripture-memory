@@ -47,12 +47,20 @@ export function LibraryPage() {
     <div className="mx-auto max-w-2xl px-4 pb-24 pt-6 sm:pb-8">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Scripture Library</h1>
-        <Link
-          to="/library/new"
-          className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
-        >
-          + Add
-        </Link>
+        <div className="flex gap-2">
+          <Link
+            to="/library/discover"
+            className="rounded-lg bg-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            Find
+          </Link>
+          <Link
+            to="/library/new"
+            className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+          >
+            + Add
+          </Link>
+        </div>
       </div>
 
       <div className="mt-4 space-y-3">

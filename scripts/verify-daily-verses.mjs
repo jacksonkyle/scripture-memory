@@ -1,8 +1,8 @@
-// Compares public/daily-verses.json against bible-api.com's WEB text and
-// reports any differences. Run with: node scripts/verify-daily-verses.mjs
+// Compares a verse file in public/ against bible-api.com's WEB text and reports
+// any differences. Run with: node scripts/verify-daily-verses.mjs [file name]
 import { readFile } from "node:fs/promises";
 
-const file = JSON.parse(await readFile(new URL("../public/daily-verses.json", import.meta.url), "utf8"));
+const file = JSON.parse(await readFile(new URL(`../public/${process.argv[2] ?? "daily-verses.json"}`, import.meta.url), "utf8"));
 const normalize = (s) => s.replace(/\s+/g, " ").trim();
 let mismatches = 0;
 

@@ -5,6 +5,7 @@ import { useMotionEffect } from "./hooks/useReducedMotion";
 import {
   TodayPage,
   LibraryPage,
+  DiscoverPage,
   AddScripturePage,
   ScriptureDetailPage,
   ReviewPage,
@@ -29,6 +30,7 @@ function AppShell() {
           <Route path="/" element={<TodayPage />} />
           <Route path="/review" element={<ReviewPage />} />
           <Route path="/library" element={<LibraryPage />} />
+          <Route path="/library/discover" element={<DiscoverPage />} />
           <Route path="/library/new" element={<AddScripturePage />} />
           <Route path="/library/:id" element={<ScriptureDetailPage />} />
           <Route path="/library/:id/edit" element={<AddScripturePage />} />

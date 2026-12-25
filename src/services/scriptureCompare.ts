@@ -20,7 +20,8 @@ export interface CompareResult {
 }
 
 function normalizeWord(word: string): string {
-  return word.toLowerCase().replace(/[^a-z0-9']/g, "");
+  // Phone keyboards type a curly apostrophe by default; it must match a straight one.
+  return word.toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9']/g, "");
 }
 
 function splitWords(text: string): string[] {
