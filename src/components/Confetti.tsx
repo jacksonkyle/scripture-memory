@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 
 const COLORS = ["#2563eb", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4"];
@@ -38,7 +39,8 @@ export function Confetti({ fireKey, pieces = 44 }: ConfettiProps) {
 
   if (reducedMotion || !visible) return null;
 
-  return (
+  // Rendered on <body>: an animated ancestor would otherwise confine it to its own box.
+  return createPortal(
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
       {chips.map((chip) => (
         <span
@@ -59,6 +61,7 @@ export function Confetti({ fireKey, pieces = 44 }: ConfettiProps) {
           }
         />
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }
