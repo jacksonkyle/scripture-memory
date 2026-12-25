@@ -125,6 +125,22 @@ delete, not anything more serious. All values are rendered as plain text (no
 HTML/script execution), so there's no injection risk from an untrusted link
 — only "content you didn't mean to add."
 
+## Daily verse
+
+The Today page opens with a verse about staying in the Word, read from
+[`public/daily-verses.json`](public/daily-verses.json). Each entry has a
+`reference`, the `text` in the World English Bible (US edition, public
+domain; the file's `translation` field names it), and a one-line
+`encouragement`. The app shows one entry per calendar day, in a random order:
+every verse appears once before any repeats, and each new pass through the
+list is reshuffled. The order is worked out from the date alone, so it needs
+no stored state and is the same on every device. The list can be any length.
+To change the verses, edit the file and deploy; no code changes are needed.
+`node scripts/verify-daily-verses.mjs` checks the texts against bible-api.com.
+The service worker precaches the file,
+so the verse also appears offline. A new user can tap **Memorize this verse**
+to add it to their library and start learning it right away.
+
 ## How memorization works
 
 Each Scripture progresses through five stages the first time you learn it:
@@ -136,6 +152,17 @@ Each Scripture progresses through five stages the first time you learn it:
 5. **Typed Recall** — you type the verse from memory and get a scored diff
    (missing / incorrect / extra words) plus a suggested rating you can
    override.
+
+Along the way the review screen keeps the pace visible and the feedback
+immediate: a phase stepper for where you are inside a verse, a queue bar for
+where you are in the session, tappable blanks so you can peek at one word
+instead of bailing to the full text, a live word-match bar while you type, an
+animated score ring with the verse replayed in place and each slip marked
+where it happened, a streak counter for consecutive good recalls, and session
+XP (recall score, plus 25 for a no-peek verse, plus 5 per streak step). Press
+Enter to advance a phase and 1–4 to rate. XP and streaks are per session —
+nothing about them is stored. Every animation is dropped under
+`prefers-reduced-motion`.
 
 After that first pass, a Scripture enters spaced repetition: review
 intervals follow the ladder 1 → 3 → 7 → 14 → 30 → 60 → 120 → 240 → 365 days,

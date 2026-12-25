@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useSettings } from "../hooks/useLiveData";
+import { useSystemReducedMotion } from "../hooks/useReducedMotion";
 import { updateSettings } from "../db/repositories/settingsRepository";
 import {
   BackupValidationError,
@@ -15,11 +16,27 @@ import {
 import type { Backup, RestorePreview } from "../models";
 import { TRANSLATIONS } from "../models";
 import { formatFullDate } from "../utils/date";
-import { isSpeechRecognitionSupported } from "../services/speechService";
+import {
+  isSpeechRecognitionSupported,
+  isStandaloneDisplay,
+  speechAvailability,
+  speechUnavailableMessage,
+} from "../services/speechService";
 import { listApiBibles } from "../services/bibleProvider";
 
 export function SettingsPage() {
   const settings = useSettings();
+  const systemReducedMotion = useSystemReducedMotion();
+  const voiceAvailability = speechAvailability();
+  const motionPreference = settings.motion ?? "system";
+  const motionStateLabel =
+    motionPreference === "off"
+      ? "Off (your choice)"
+      : motionPreference === "full"
+        ? "Playing (overriding device)"
+        : systemReducedMotion
+          ? "Off (device setting)"
+          : "Playing";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pendingBackup, setPendingBackup] = useState<Backup | null>(null);
   const [preview, setPreview] = useState<RestorePreview | null>(null);
@@ -140,21 +157,43 @@ export function SettingsPage() {
             />
           </Field>
 
-          <label className="flex items-center justify-between text-sm text-slate-700 dark:text-slate-300">
-            <span>
-              Speech Recognition
-              {!isSpeechRecognitionSupported() && (
-                <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">(not supported here)</span>
-              )}
-            </span>
-            <input
-              type="checkbox"
-              checked={settings.enableSpeechRecognition}
-              disabled={!isSpeechRecognitionSupported()}
-              onChange={(e) => updateSettings({ enableSpeechRecognition: e.target.checked })}
-              className="h-5 w-5"
-            />
-          </label>
+          <div>
+            <label className="flex items-center justify-between text-sm text-slate-700 dark:text-slate-300">
+              <span>Speech Recognition</span>
+              <input
+                type="checkbox"
+                checked={settings.enableSpeechRecognition}
+                disabled={!isSpeechRecognitionSupported()}
+                onChange={(e) => updateSettings({ enableSpeechRecognition: e.target.checked })}
+                className="h-5 w-5"
+              />
+            </label>
+            {voiceAvailability !== "available" && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {speechUnavailableMessage(voiceAvailability)}
+              </p>
+            )}
+          </div>
+
+          <Field label="Animations">
+            <select
+              value={motionPreference}
+              onChange={(e) =>
+                updateSettings({ motion: e.target.value as "system" | "full" | "off" })
+              }
+              className="input"
+            >
+              <option value="system">Follow device setting</option>
+              <option value="full">Always on</option>
+              <option value="off">Always off</option>
+            </select>
+            {systemReducedMotion && motionPreference === "system" && (
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                This device is asking for reduced motion, so animations are off. Battery saver turns
+                this on automatically on some phones. Choose "Always on" to override it.
+              </p>
+            )}
+          </Field>
 
           <Field label="Theme">
             <select
@@ -169,6 +208,29 @@ export function SettingsPage() {
               <option value="dark">Dark</option>
             </select>
           </Field>
+
+          <div className="rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800/50">
+            <p className="font-semibold text-slate-600 dark:text-slate-300">What this device supports</p>
+            <dl className="mt-2 space-y-1 text-slate-500 dark:text-slate-400">
+              <Row
+                label="Voice input"
+                value={voiceAvailability === "available" ? "Available" : "Not available"}
+              />
+              <Row
+                label="Device asks for reduced motion"
+                value={systemReducedMotion ? "Yes" : "No"}
+              />
+              <Row label="Animations right now" value={motionStateLabel} />
+              <Row label="Running as" value={isStandaloneDisplay() ? "Installed app" : "Browser tab"} />
+            </dl>
+            <div className="mt-3 flex items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+              <span className="sm-bob inline-block h-3 w-3 rounded-full bg-blue-600 dark:bg-blue-400" />
+              <span className="sm-blank inline-block h-3 w-3 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+              <span className="text-slate-500 dark:text-slate-400">
+                These two dots bounce and pulse when animations are working.
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 
